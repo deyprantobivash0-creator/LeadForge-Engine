@@ -200,12 +200,39 @@ class ImportAuditDetails:
         return dict(total=self.total, imported=self.imported, duplicates=self.duplicates, invalid=self.invalid)
 
 
+@dataclass(frozen=True)
+class FollowUpAuditDetails:
+    action_id: str
+    revision: int
+    transition: str
+    result_id: str | None = None
+
+    def __post_init__(self):
+        canonical_event_id(self.action_id)
+        if type(self.revision) is not int or self.revision < 1:
+            raise AuditValidationError("Invalid action revision.")
+        if self.transition not in {"PREPARED", "APPROVED", "REJECTED", "EXECUTING", "SUCCEEDED", "FAILED"}:
+            raise AuditValidationError("Invalid action transition.")
+        if self.result_id is not None:
+            canonical_event_id(self.result_id)
+        if (self.transition == "SUCCEEDED") != (self.result_id is not None):
+            raise AuditValidationError("Invalid internal result reference.")
+
+    def as_json(self):
+        self.__post_init__()
+        return dict(action_id=self.action_id, revision=self.revision, transition=self.transition, result_id=self.result_id)
+
+
+FOLLOW_UP_AUDIT_ACTIONS = frozenset({ActionPermission.FOLLOW_UP_PREPARE,
+    ActionPermission.FOLLOW_UP_REVIEW, ActionPermission.FOLLOW_UP_EXECUTE})
+
+
 def validate_details(value, event_type, action):
     """Closed serialized validation, not a trusted business construction API."""
     if type(event_type) is not AuditEventType or type(action) is not ActionPermission:
         raise AuditValidationError("Typed audit event and action required.")
     if action not in {ActionPermission.LEAD_CREATE, ActionPermission.LEAD_LIFECYCLE_CHANGE,
-                      ActionPermission.LEAD_IMPORT}:
+                      ActionPermission.LEAD_IMPORT, *FOLLOW_UP_AUDIT_ACTIONS}:
         raise AuditValidationError("Unsupported audit action.")
     if type(value) is not dict:
         raise AuditValidationError("Invalid audit details container.")
@@ -215,6 +242,10 @@ def validate_details(value, event_type, action):
             raise AuditValidationError("Audit details must be empty.")
         return EmptyAuditDetails()
     try:
+        if action in FOLLOW_UP_AUDIT_ACTIONS:
+            if set(value) != {"action_id", "revision", "transition", "result_id"}:
+                raise ValueError
+            return FollowUpAuditDetails(**value)
         if action == ActionPermission.LEAD_LIFECYCLE_CHANGE:
             if (set(value) != {"status_before", "status_after", "changed_fields"}
                     or type(value["status_before"]) is not str or type(value["status_after"]) is not str
@@ -270,7 +301,7 @@ class AuditEventDraft:
     receipts: tuple[AuditAuthorizationReceipt, ...]
     authority_role: str | None
     target: AuditLeadTarget | None
-    details: EmptyAuditDetails | LifecycleAuditDetails | ImportAuditDetails
+    details: EmptyAuditDetails | LifecycleAuditDetails | ImportAuditDetails | FollowUpAuditDetails
     _seal: object = field(repr=False, compare=False)
 
 
@@ -286,7 +317,7 @@ class AuditEventReceipt:
 _RECEIPT_MARKER = object()
 _DRAFT_MARKER = object()
 _ACTIONS = frozenset({ActionPermission.LEAD_CREATE, ActionPermission.LEAD_LIFECYCLE_CHANGE,
-                      ActionPermission.LEAD_IMPORT})
+                      ActionPermission.LEAD_IMPORT, *FOLLOW_UP_AUDIT_ACTIONS})
 
 def _principal(value):
     if type(value) is not ExecutionPrincipal:
@@ -357,6 +388,8 @@ def _draft_values(draft):
     if draft.action == ActionPermission.LEAD_IMPORT and principal.principal_type != PrincipalType.USER:
         raise AuditValidationError("Import audit requires the current USER command contract.")
     if draft.event_type == AuditEventType.COMPLETED:
+        if draft.action in FOLLOW_UP_AUDIT_ACTIONS and principal.principal_type != PrincipalType.USER:
+            raise AuditValidationError("Follow-up action completion requires a human principal.")
         if (draft.outcome != AuditOutcome.SUCCEEDED or draft.reason_code != AuditReason.COMPLETED
                 or {e.permission for e in evidence} != required or len(evidence) != len(required)
                 or any(e.decision != PermissionResult.PERMIT for e in evidence)):
@@ -375,7 +408,7 @@ def _draft_values(draft):
                 raise AuditValidationError("Audit target tenant mismatch.")
             target_id = str(draft.target.lead_id)
             detail_type = (EmptyAuditDetails if draft.action == ActionPermission.LEAD_CREATE
-                           else LifecycleAuditDetails)
+                           else FollowUpAuditDetails if draft.action in FOLLOW_UP_AUDIT_ACTIONS else LifecycleAuditDetails)
             if type(draft.details) is not detail_type:
                 raise AuditValidationError("Typed event-specific audit details required.")
     elif draft.event_type == AuditEventType.PERMISSION_DENIED:

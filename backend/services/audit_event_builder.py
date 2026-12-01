@@ -16,6 +16,7 @@ from backend.schemas.action_permission import (
 )
 from backend.schemas.execution_principal import ExecutionPrincipal, PrincipalType
 from backend.schemas.audit_event import (
+    FollowUpAuditDetails, FOLLOW_UP_AUDIT_ACTIONS,
     AuditAuthorizationReceipt, AuditEventDraft, AuditEventType, AuditOutcome, AuditReason,
     AuditEvidenceItem, AuditLeadTarget, AuditValidationError, EmptyAuditDetails,
     ImportAuditDetails, LifecycleAuditDetails, aware_utc, positive_identifier,
@@ -71,6 +72,18 @@ def _build(principal, occurred_at, event_type, action, outcome, reason, receipts
 
 class AuditEventBuilder:
     """Server-only factories; no caller-selected identity, event, outcome or JSON."""
+
+    @staticmethod
+    def follow_up_completed(principal, *, permission, target, authorization, details, occurred_at):
+        if permission not in FOLLOW_UP_AUDIT_ACTIONS or type(details) is not FollowUpAuditDetails:
+            raise AuditValidationError("Typed follow-up event required.")
+        allowed = {ActionPermission.FOLLOW_UP_PREPARE: {"PREPARED"},
+                   ActionPermission.FOLLOW_UP_REVIEW: {"APPROVED", "REJECTED"},
+                   ActionPermission.FOLLOW_UP_EXECUTE: {"EXECUTING", "SUCCEEDED", "FAILED"}}
+        if details.transition not in allowed[permission]:
+            raise AuditValidationError("Permission does not match transition.")
+        return _build(principal, occurred_at, AuditEventType.COMPLETED, permission,
+                      AuditOutcome.SUCCEEDED, AuditReason.COMPLETED, (authorization,), target, details)
 
     @staticmethod
     def create_completed(principal: ExecutionPrincipal, *, target: AuditLeadTarget,

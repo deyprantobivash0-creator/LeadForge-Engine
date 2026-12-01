@@ -414,5 +414,5 @@ def test_migration_populated_upgrade_downgrade_and_no_backfill(tmp_path, monkeyp
     engine.dispose()
     command.upgrade(config, HEAD)
     engine = configured_engine(url)
-    assert snapshot(engine)["decision_ledger"] == []
+    assert migration_rows(engine)["decision_ledger"] == []
     engine.dispose()

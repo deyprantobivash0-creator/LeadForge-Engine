@@ -2,10 +2,10 @@ from math import ceil
 from typing import Annotated, Literal
 from pydantic import UUID4
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query
+from fastapi import Request, APIRouter, Depends, HTTPException, Path, Query
 from sqlalchemy.orm import Session
 
-from backend.api.dependencies.execution_principal import require_user_principal
+from backend.api.dependencies.execution_principal import require_user_principal, principal_from_authorized_context
 from backend.schemas.execution_principal import ExecutionPrincipal
 
 from backend.api.dependencies.organization import (
@@ -43,6 +43,8 @@ from backend.schemas.decision_change import DecisionChangeResponse
 from backend.services.decision_comparison_service import DecisionComparisonService
 from backend.schemas.decision_outcome import OutcomeInput, OutcomeRecord, OutcomeHistory
 from backend.services.decision_outcome_service import DecisionOutcomeService, OutcomeTimeError
+from backend.schemas.follow_up_action import PrepareFollowUp, ActionCommand, ActionDetail, FollowUpRecord
+from backend.services.follow_up_action_service import FollowUpActionService
 from backend.services.lead_processing_service import (
     LeadProcessingService, LeadNotFound, ProcessingConflict, ProcessingFailure,
 )
@@ -54,6 +56,38 @@ router = APIRouter(
 )
 
 LeadID = Annotated[int, Path(ge=1, le=9223372036854775807)]
+
+
+def follow_up_read_principal(request: Request, context: AuthorizedOrganizationContext = Depends(get_current_organization),
+    db: Session = Depends(get_db)):
+    return principal_from_authorized_context(context, authenticated_user=context.user, db=db,
+                                             correlation_id=request.state.request_id)
+
+
+@router.get("/{lead_id}/follow-up-actions", response_model=list[FollowUpRecord])
+def follow_up_actions(lead_id: LeadID, decision_id: UUID4 | None = None, limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0, le=100000000), db: Session = Depends(get_db),
+    principal: ExecutionPrincipal = Depends(follow_up_read_principal)):
+    return FollowUpActionService(db).list(principal, lead_id, limit, offset, decision_id)
+
+
+@router.post("/{lead_id}/follow-up-actions", response_model=ActionDetail, status_code=201)
+def prepare_follow_up(lead_id: LeadID, payload: PrepareFollowUp, db: Session = Depends(get_db),
+    principal: ExecutionPrincipal = Depends(require_user_principal)):
+    return FollowUpActionService(db).prepare(principal, lead_id, payload)
+
+
+@router.get("/{lead_id}/follow-up-actions/{action_id}", response_model=ActionDetail)
+def follow_up_detail(lead_id: LeadID, action_id: UUID4, db: Session = Depends(get_db),
+    principal: ExecutionPrincipal = Depends(follow_up_read_principal)):
+    return FollowUpActionService(db).detail(principal, lead_id, action_id)
+
+
+@router.post("/{lead_id}/follow-up-actions/{action_id}/{command}", response_model=ActionDetail)
+def follow_up_command(lead_id: LeadID, action_id: UUID4, command: Literal["approve", "reject", "execute"],
+    payload: ActionCommand, db: Session = Depends(get_db),
+    principal: ExecutionPrincipal = Depends(require_user_principal)):
+    return FollowUpActionService(db).command(principal, lead_id, action_id, command, payload)
 
 
 def _list_response(items, total: int, page: int, page_size: int):

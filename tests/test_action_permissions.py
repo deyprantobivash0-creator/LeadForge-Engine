@@ -11,7 +11,7 @@ from backend.database.transactions import service_transaction
 from backend.models import User, OrganizationMembership
 from backend.schemas.action_permission import (
     ActionPermission as P, HumanAuthorizationContext, MachineAuthorizationContext,
-    PermissionResult as R, PermissionReason as Reason, ROLE_PERMISSIONS, delegate_capabilities,
+    PermissionResult as R, PermissionReason as Reason, ROLE_PERMISSIONS, CURRENT_MEMBER_PERMISSIONS, delegate_capabilities,
 )
 from backend.schemas.execution_principal import ActorReference, ExecutionPrincipal, PrincipalType
 from backend.services.action_permission_service import ActionPermissionService
@@ -22,7 +22,7 @@ from tests.test_service_transactions import command_db, persisted_leads, create
 
 
 @pytest.mark.parametrize("role", ["owner", "admin", "member"])
-@pytest.mark.parametrize("permission", list(P))
+@pytest.mark.parametrize("permission", list(CURRENT_MEMBER_PERMISSIONS))
 def test_existing_roles_preserve_current_actions(role, permission):
     principal = ExecutionPrincipal.for_user(1, 1)
     context = HumanAuthorizationContext(principal, role, ROLE_PERMISSIONS[role])

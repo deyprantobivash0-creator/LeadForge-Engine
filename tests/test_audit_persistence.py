@@ -50,7 +50,7 @@ def audit_values(**changes):
     return values
 
 
-def assert_schema(engine):
+def assert_schema(engine, historical=False):
     inspector = inspect(engine)
     columns = inspector.get_columns("audit_events")
     assert [c["name"] for c in columns] == COLUMNS
@@ -73,6 +73,8 @@ def assert_schema(engine):
         actual = {c["name"]: normalize(c["sqltext"]) for c in inspector.get_check_constraints("audit_events")}
         expected = {str(c.name): normalize(str(c.sqltext)) for c in AuditEvent.__table__.constraints
                     if isinstance(c, CheckConstraint)}
+        if historical:
+            expected = {k: v.replace(",'lead.followup.prepare','lead.followup.review','lead.followup.execute'", "") for k, v in expected.items()}
         assert actual == expected
 
 
@@ -293,7 +295,7 @@ def test_additive_upgrade_populated_downgrade_and_reupgrade(tmp_path, monkeypatc
     engine.dispose()
     command.upgrade(config, HEAD)
     engine = create_engine(settings.DATABASE_URL)
-    assert_schema(engine)
+    assert_schema(engine, historical=True)
     inspector = inspect(engine)
     assert set(inspector.get_table_names()) == set(before) | {"audit_events"}
     for name, columns in before.items():
@@ -314,7 +316,7 @@ def test_additive_upgrade_populated_downgrade_and_reupgrade(tmp_path, monkeypatc
     engine.dispose()
     command.upgrade(config, HEAD)
     engine = create_engine(settings.DATABASE_URL)
-    assert_schema(engine)
+    assert_schema(engine, historical=True)
     with engine.connect() as connection:
         assert connection.scalar(text("SELECT COUNT(*) FROM audit_events")) == 0
         assert connection.scalar(text("SELECT version_num FROM alembic_version")) == HEAD
@@ -323,7 +325,7 @@ def test_additive_upgrade_populated_downgrade_and_reupgrade(tmp_path, monkeypatc
 
 def test_generated_graph_and_postgres_upgrade_sql_without_database():
     scripts = ScriptDirectory.from_config(Config(str(ROOT / "alembic.ini")))
-    assert scripts.get_heads() == ["72b6a8d9e014"]
+    assert scripts.get_heads() == ["83c7b9e0f125"]
     revision = scripts.get_revision(HEAD)
     assert revision.down_revision == PREVIOUS
     output = StringIO()

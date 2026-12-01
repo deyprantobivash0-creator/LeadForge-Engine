@@ -8,6 +8,9 @@ from backend.schemas.execution_principal import ActorReference, ExecutionPrincip
 
 
 class ActionPermission(StrEnum):
+    FOLLOW_UP_PREPARE = "lead.followup.prepare"
+    FOLLOW_UP_REVIEW = "lead.followup.review"
+    FOLLOW_UP_EXECUTE = "lead.followup.execute"
     LEAD_READ = "lead.read"
     LEAD_CREATE = "lead.create"
     LEAD_LIFECYCLE_CHANGE = "lead.lifecycle.change"
@@ -26,9 +29,9 @@ CURRENT_MEMBER_PERMISSIONS = frozenset({
     ActionPermission.REPORT_READ, ActionPermission.WORKSPACE_READ,
 })
 ROLE_PERMISSIONS = MappingProxyType({
-    "owner": CURRENT_MEMBER_PERMISSIONS,
-    "admin": CURRENT_MEMBER_PERMISSIONS,
-    "member": CURRENT_MEMBER_PERMISSIONS,
+    "owner": CURRENT_MEMBER_PERMISSIONS | frozenset({ActionPermission.FOLLOW_UP_PREPARE, ActionPermission.FOLLOW_UP_REVIEW, ActionPermission.FOLLOW_UP_EXECUTE}),
+    "admin": CURRENT_MEMBER_PERMISSIONS | frozenset({ActionPermission.FOLLOW_UP_PREPARE, ActionPermission.FOLLOW_UP_REVIEW, ActionPermission.FOLLOW_UP_EXECUTE}),
+    "member": CURRENT_MEMBER_PERMISSIONS | frozenset({ActionPermission.FOLLOW_UP_PREPARE}),
 })
 
 

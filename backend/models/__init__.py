@@ -19,6 +19,10 @@ __all__ = [
     "AuditEvent",
     "DecisionLedger",
     "DecisionOutcome",
+    "FollowUpAction",
+    "InternalFollowUpTask",
 ]
 
 from backend.models.decision_outcome import DecisionOutcome
+
+from backend.models.follow_up_action import FollowUpAction, InternalFollowUpTask

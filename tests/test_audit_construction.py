@@ -59,7 +59,7 @@ def evidence(permission=P.LEAD_CREATE, decision=D.PERMIT, reason=R.PERMITTED_BY_
     return dict(permission=permission.value, decision=decision.value, reason_code=reason.value)
 
 
-@pytest.mark.parametrize("permissions", [(), (P.LEAD_CREATE,), (P.LEAD_IMPORT, P.LEAD_CREATE), tuple(P)])
+@pytest.mark.parametrize("permissions", [(), (P.LEAD_CREATE,), (P.LEAD_IMPORT, P.LEAD_CREATE), tuple(p for p in P if not p.value.startswith("lead.followup."))])
 def test_evidence_container_zero_one_two_eight(permissions):
     result = validate_authorization_evidence([evidence(p) for p in permissions])
     assert len(result) == len(permissions)
