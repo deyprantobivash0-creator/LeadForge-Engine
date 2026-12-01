@@ -24,7 +24,7 @@ FROM nginx:1.28.3-alpine@sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a1714
 # The upstream image pins r1 in apk/world; remove unused modules and replace
 # the binary with Alpine's security-patched package of the same Nginx version.
 RUN apk del nginx nginx-module-acme nginx-module-geoip nginx-module-image-filter nginx-module-njs nginx-module-xslt \
-    && apk add --no-cache nginx=1.28.3-r7 \
+    && apk add --no-cache nginx=1.28.3-r10 \
     && apk upgrade --no-cache
 COPY deploy/nginx.conf /etc/nginx/nginx.conf
 COPY deploy/render/nginx.conf.template /etc/nginx/render.conf.template
