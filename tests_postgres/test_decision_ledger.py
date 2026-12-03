@@ -49,7 +49,7 @@ def private_database(parent, revision):
 
 @pytest.fixture(scope="module")
 def ledger_database(pg_database):
-    with private_database(pg_database["url"], "83c7b9e0f125") as url:
+    with private_database(pg_database["url"], "94d8c0f1a236") as url:
         yield url
 
 
@@ -150,7 +150,7 @@ def test_migrated_schema_types_index_and_ownership(ledger_engine):
     assert any(k["constrained_columns"] == ["organization_id", "lead_id"] and
                k["referred_columns"] == ["organization_id", "id"] and k["options"]["ondelete"] == "RESTRICT" for k in keys)
     with ledger_engine.connect() as connection:
-        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalars().all() == ["83c7b9e0f125"]
+        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalars().all() == ["94d8c0f1a236"]
 
 
 def test_populated_postgres_migration_roundtrip_no_backfill(pg_database):

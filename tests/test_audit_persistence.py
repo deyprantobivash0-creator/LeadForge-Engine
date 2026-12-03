@@ -74,7 +74,7 @@ def assert_schema(engine, historical=False):
         expected = {str(c.name): normalize(str(c.sqltext)) for c in AuditEvent.__table__.constraints
                     if isinstance(c, CheckConstraint)}
         if historical:
-            expected = {k: v.replace(",'lead.followup.prepare','lead.followup.review','lead.followup.execute'", "") for k, v in expected.items()}
+            expected = {k: v.replace(",'lead.followup.prepare','lead.followup.review','lead.followup.execute'", "").replace(",'lead.outreach.prepare','lead.outreach.review','lead.outreach.send','lead.outreach.control'", "") for k, v in expected.items()}
         assert actual == expected
 
 
@@ -325,7 +325,7 @@ def test_additive_upgrade_populated_downgrade_and_reupgrade(tmp_path, monkeypatc
 
 def test_generated_graph_and_postgres_upgrade_sql_without_database():
     scripts = ScriptDirectory.from_config(Config(str(ROOT / "alembic.ini")))
-    assert scripts.get_heads() == ["83c7b9e0f125"]
+    assert scripts.get_heads() == ["94d8c0f1a236"]
     revision = scripts.get_revision(HEAD)
     assert revision.down_revision == PREVIOUS
     output = StringIO()

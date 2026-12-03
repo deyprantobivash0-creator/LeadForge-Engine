@@ -26,3 +26,5 @@ __all__ = [
 from backend.models.decision_outcome import DecisionOutcome
 
 from backend.models.follow_up_action import FollowUpAction, InternalFollowUpTask
+
+from backend.models import outreach  # additive sandbox Core tables

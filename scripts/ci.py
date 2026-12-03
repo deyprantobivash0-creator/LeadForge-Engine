@@ -14,7 +14,7 @@ import time
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
-HEAD = "83c7b9e0f125"
+HEAD = "94d8c0f1a236"
 GITLEAKS = "ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f"
 
 
@@ -42,6 +42,8 @@ def pytest_suite(path, env):
 
 
 def backend():
+    from scripts.database_isolation import require_test_boundary
+    require_test_boundary()
     run([sys.executable, "-m", "pip", "check"])
     pytest_suite("tests", environment())
 
@@ -62,6 +64,8 @@ def migration_modules():
 
 
 def postgres():
+    from scripts.database_isolation import require_test_boundary
+    require_test_boundary()
     # Reuse the fixture's exact disposable-service contract; never loosen it for CI.
     import psycopg
     from psycopg import sql

@@ -16,7 +16,7 @@ from backend.schemas.action_permission import (
 )
 from backend.schemas.execution_principal import ExecutionPrincipal, PrincipalType
 from backend.schemas.audit_event import (
-    FollowUpAuditDetails, FOLLOW_UP_AUDIT_ACTIONS,
+    FollowUpAuditDetails, FOLLOW_UP_AUDIT_ACTIONS, OutreachAuditDetails, OUTREACH_AUDIT_ACTIONS,
     AuditAuthorizationReceipt, AuditEventDraft, AuditEventType, AuditOutcome, AuditReason,
     AuditEvidenceItem, AuditLeadTarget, AuditValidationError, EmptyAuditDetails,
     ImportAuditDetails, LifecycleAuditDetails, aware_utc, positive_identifier,
@@ -72,6 +72,18 @@ def _build(principal, occurred_at, event_type, action, outcome, reason, receipts
 
 class AuditEventBuilder:
     """Server-only factories; no caller-selected identity, event, outcome or JSON."""
+
+    @staticmethod
+    def outreach_completed(principal, *, permission, target, authorization, details, occurred_at):
+        if permission not in OUTREACH_AUDIT_ACTIONS or type(details) is not OutreachAuditDetails:
+            raise AuditValidationError("Typed outreach audit required")
+        allowed = {ActionPermission.OUTREACH_PREPARE: {"DRAFT","READY_FOR_REVIEW"},
+            ActionPermission.OUTREACH_REVIEW: {"APPROVED","REJECTED","CANCELLED"},
+            ActionPermission.OUTREACH_SEND: {"SEND_AUTHORIZED","SUBMITTING","SUBMITTED","FAILED_NO_ACCEPTANCE","SUBMISSION_UNKNOWN","DELIVERED","BOUNCED","COMPLAINED","RECONCILED"},
+            ActionPermission.OUTREACH_CONTROL: {"SUPPRESSED","DISABLED","ENABLED"}}
+        if details.transition not in allowed[permission]:raise AuditValidationError("Outreach permission/transition mismatch")
+        return _build(principal, occurred_at, AuditEventType.COMPLETED, permission,
+            AuditOutcome.SUCCEEDED, AuditReason.COMPLETED, (authorization,), target, details)
 
     @staticmethod
     def follow_up_completed(principal, *, permission, target, authorization, details, occurred_at):

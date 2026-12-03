@@ -65,7 +65,7 @@ class AuditEvent(Base):
     __table_args__ = (
         CheckConstraint(
             "event_type IN ('business.command.completed','permission.denied','security.command.rejected') "
-            "AND action IN ('lead.create','lead.lifecycle.change','lead.import','lead.followup.prepare','lead.followup.review','lead.followup.execute') "
+            "AND action IN ('lead.create','lead.lifecycle.change','lead.import','lead.followup.prepare','lead.followup.review','lead.followup.execute','lead.outreach.prepare','lead.outreach.review','lead.outreach.send','lead.outreach.control') "
             "AND outcome IN ('SUCCEEDED','DENIED') "
             "AND reason_code IN ('COMMAND_COMPLETED','ACTION_PERMISSION_DENIED','EXECUTION_TENANT_MISMATCH') "
             "AND principal_type IN ('USER','SYSTEM','AGENT','WORKFLOW','INTEGRATION') "
@@ -107,7 +107,7 @@ class AuditEvent(Base):
             name="delegator_pair",
         ),
         CheckConstraint(
-            "((action IN ('lead.create','lead.lifecycle.change','lead.followup.prepare','lead.followup.review','lead.followup.execute') AND target_type = 'lead') "
+            "((action IN ('lead.create','lead.lifecycle.change','lead.followup.prepare','lead.followup.review','lead.followup.execute','lead.outreach.prepare','lead.outreach.review','lead.outreach.send','lead.outreach.control') AND target_type = 'lead') "
             "OR (action = 'lead.import' AND target_type = 'lead_import')) "
             "AND ((outcome = 'SUCCEEDED' AND target_id IS NOT NULL) "
             "OR (outcome = 'DENIED' AND target_id IS NULL))",

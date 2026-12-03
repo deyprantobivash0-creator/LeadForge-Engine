@@ -10,7 +10,9 @@ import pytest
 # conftest loads before tests are imported, so application settings and its
 # module-level engine see this disposable database even during collection.
 _repo_root = Path(__file__).resolve().parents[1]
-_test_directory = TemporaryDirectory(prefix=".leadforge-pytest-", dir=_repo_root)
+from scripts.database_isolation import require_test_boundary
+require_test_boundary()
+_test_directory = TemporaryDirectory(prefix="leadforge-pytest-")
 _test_db = Path(_test_directory.name) / "test.db"
 os.environ["DATABASE_URL"] = f"sqlite:///{_test_db.as_posix()}"
 os.environ["AI_PROVIDER"] = "mock"

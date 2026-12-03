@@ -118,6 +118,8 @@ app.add_exception_handler(
 
 app.state.limiter = limiter
 
+from backend.api.routes.outreach_routes import router as outreach_router
+app.include_router(outreach_router)
 app.include_router(lead_router)
 app.include_router(auth_router)
 app.include_router(organization_router)

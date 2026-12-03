@@ -56,6 +56,11 @@ class FollowUpActionRepository:
             AuditEvent.target_type == "lead", AuditEvent.target_id == str(lead),
             AuditEvent.action.in_(["lead.followup.prepare", "lead.followup.review", "lead.followup.execute"]),
             AuditEvent.details["action_id"].as_string() == str(action_id))
-            .order_by(AuditEvent.occurred_at, AuditEvent.event_id).limit(6)).mappings()
+            # Revisions are the action's governed transition sequence. UUIDs do
+            # not encode chronology when the clock gives multiple events the
+            # same timestamp. Preserve timestamp ordering; resolve ties by the
+            # existing immutable revision before the final stable identity.
+            .order_by(AuditEvent.occurred_at, AuditEvent.details["revision"].as_integer(),
+                      AuditEvent.event_id).limit(6)).mappings()
         return [ActionEvent(event_id=r["event_id"], actor_id=r["actor_id"], authority_role=r["authority_role"],
             occurred_at=r["occurred_at"], transition=r["details"]["transition"], revision=r["details"]["revision"]) for r in rows]

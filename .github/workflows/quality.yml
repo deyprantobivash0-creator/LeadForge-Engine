@@ -40,7 +40,7 @@ jobs:
           cache-dependency-path: requirements*.txt
       - run: python -m pip install pip==26.2.1
       - run: python -m pip install -r requirements-dev.txt
-      - run: python scripts/ci.py backend
+      - run: python scripts/isolated_tests.py backend
       - run: python scripts/ci.py hygiene
 
   postgres:
@@ -71,7 +71,7 @@ jobs:
           cache-dependency-path: requirements*.txt
       - run: python -m pip install pip==26.2.1
       - run: python -m pip install -r requirements-dev.txt
-      - run: python scripts/ci.py postgres
+      - run: python scripts/isolated_tests.py postgres
 
   frontend:
     runs-on: ubuntu-24.04

@@ -7,6 +7,9 @@ from uuid import uuid4
 import psycopg
 from psycopg import sql
 import pytest
+from scripts.database_isolation import require_test_boundary
+
+require_test_boundary()
 from sqlalchemy.engine import make_url
 
 

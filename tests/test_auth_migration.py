@@ -11,7 +11,7 @@ from backend.core.config import settings
 
 PRE_AUTH = "24b5b28b09b7"
 AUTH = "c3b2a1d0e9f8"
-HEAD = "83c7b9e0f125"
+HEAD = "94d8c0f1a236"
 ROOT = Path(__file__).resolve().parents[1]
 
 

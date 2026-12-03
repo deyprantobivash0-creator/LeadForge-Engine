@@ -8,6 +8,10 @@ from backend.schemas.execution_principal import ActorReference, ExecutionPrincip
 
 
 class ActionPermission(StrEnum):
+    OUTREACH_PREPARE = "lead.outreach.prepare"
+    OUTREACH_REVIEW = "lead.outreach.review"
+    OUTREACH_SEND = "lead.outreach.send"
+    OUTREACH_CONTROL = "lead.outreach.control"
     FOLLOW_UP_PREPARE = "lead.followup.prepare"
     FOLLOW_UP_REVIEW = "lead.followup.review"
     FOLLOW_UP_EXECUTE = "lead.followup.execute"
@@ -29,9 +33,9 @@ CURRENT_MEMBER_PERMISSIONS = frozenset({
     ActionPermission.REPORT_READ, ActionPermission.WORKSPACE_READ,
 })
 ROLE_PERMISSIONS = MappingProxyType({
-    "owner": CURRENT_MEMBER_PERMISSIONS | frozenset({ActionPermission.FOLLOW_UP_PREPARE, ActionPermission.FOLLOW_UP_REVIEW, ActionPermission.FOLLOW_UP_EXECUTE}),
-    "admin": CURRENT_MEMBER_PERMISSIONS | frozenset({ActionPermission.FOLLOW_UP_PREPARE, ActionPermission.FOLLOW_UP_REVIEW, ActionPermission.FOLLOW_UP_EXECUTE}),
-    "member": CURRENT_MEMBER_PERMISSIONS | frozenset({ActionPermission.FOLLOW_UP_PREPARE}),
+    "owner": CURRENT_MEMBER_PERMISSIONS | frozenset({ActionPermission.FOLLOW_UP_PREPARE, ActionPermission.FOLLOW_UP_REVIEW, ActionPermission.FOLLOW_UP_EXECUTE, ActionPermission.OUTREACH_PREPARE, ActionPermission.OUTREACH_REVIEW, ActionPermission.OUTREACH_SEND, ActionPermission.OUTREACH_CONTROL}),
+    "admin": CURRENT_MEMBER_PERMISSIONS | frozenset({ActionPermission.FOLLOW_UP_PREPARE, ActionPermission.FOLLOW_UP_REVIEW, ActionPermission.FOLLOW_UP_EXECUTE, ActionPermission.OUTREACH_PREPARE, ActionPermission.OUTREACH_REVIEW, ActionPermission.OUTREACH_SEND, ActionPermission.OUTREACH_CONTROL}),
+    "member": CURRENT_MEMBER_PERMISSIONS | frozenset({ActionPermission.FOLLOW_UP_PREPARE, ActionPermission.OUTREACH_PREPARE}),
 })
 
 
