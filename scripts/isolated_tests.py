@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import stat
 import subprocess
 import tempfile
 import time
@@ -24,6 +25,50 @@ UNRELATED = {
     "package-lock.json", "package.json", "tests/test_render_database_identity.py",
     "tests/test_render_preflight_diagnostics.py",
 }
+
+
+def operational_snapshot(path):
+    """Hash a stable regular file, or record confirmed absence; never open SQLite."""
+    changed = "STOP: operational database changed during snapshot"
+    try:
+        initial = path.lstat()
+    except FileNotFoundError:
+        # A second observation must agree. Other filesystem errors propagate.
+        try:
+            path.lstat()
+        except FileNotFoundError:
+            return {"state": "absent", "sha256": None}
+        raise RuntimeError(changed)
+    if (not stat.S_ISREG(initial.st_mode)
+            or getattr(initial, "st_file_attributes", 0) & 0x400):
+        raise RuntimeError("STOP: operational database is not a regular file")
+
+    def identity(value):
+        return (value.st_dev, value.st_ino, value.st_mode, value.st_size,
+                value.st_mtime_ns)
+
+    try:
+        with path.open("rb") as stream:
+            opened = os.fstat(stream.fileno())
+            if identity(opened) != identity(initial):
+                raise RuntimeError(changed)
+            digest = hashlib.sha256()
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+            finished = os.fstat(stream.fileno())
+            # Windows may expose different ctime semantics through stat/fstat;
+            # compare ctime within each API rather than across the two APIs.
+            if (identity(finished) != identity(opened)
+                    or finished.st_ctime_ns != opened.st_ctime_ns):
+                raise RuntimeError(changed)
+        final = path.lstat()
+        if (identity(final) != identity(initial)
+                or final.st_ctime_ns != initial.st_ctime_ns):
+            raise RuntimeError(changed)
+    except FileNotFoundError as exc:
+        # Once observed present, disappearance is a race, not normal absence.
+        raise RuntimeError(changed) from exc
+    return {"state": "present", "sha256": digest.hexdigest()}
 
 
 def stage_source(destination):
@@ -103,7 +148,7 @@ USER 10001:10001
 '''
     (context / "Dockerfile.isolation").write_text(recipe)
     operational = ROOT / "leadforge.db"
-    before = hashlib.sha256(operational.read_bytes()).hexdigest()
+    before = operational_snapshot(operational)
     def run(command, **kwargs):
         return subprocess.run([docker, *command], check=True, **kwargs)
     names = []
@@ -149,14 +194,14 @@ USER 10001:10001
         result = subprocess.run([docker, *command])
         (out / (args.gate + "-result.json")).write_text(json.dumps({"exit_code": result.returncode,
             "image": image, "network": network, "host_mounts": [], "source_sha256": hashes,
-            "operational_hash_before": before}, indent=2))
+            "operational_hash_before": before["sha256"]}, indent=2))
         if result.returncode:
             raise RuntimeError("Isolated gate failed; inspect output")
     finally:
         for name in names:
             subprocess.run([docker, "stop", "--time", "30", name], capture_output=True)
             subprocess.run([docker, "rm", name], capture_output=True)
-        after = hashlib.sha256(operational.read_bytes()).hexdigest()
+        after = operational_snapshot(operational)
         (out / (args.gate + "-preservation.json")).write_text(json.dumps({"before": before, "after": after}))
         if after != before:
             raise RuntimeError("STOP: operational database changed")
